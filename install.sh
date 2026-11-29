@@ -7,10 +7,10 @@
 #   bash install.sh --uninstall --purge also remove the settings
 #   bash install.sh --no-udev           skip the Linux udev rule (no sudo)
 #
-# Later this runs as a one-liner and fetches the latest GitHub release:
+# As a one-liner it fetches the latest GitHub release:
 #   curl -fsSL https://raw.githubusercontent.com/rj-xy/hollymic/staging/install.sh | bash
-# Until the repository is published it installs a tarball you already have:
-# --file, or the newest hollymic-*-<os>-<arch>.tar.gz in this folder or ~/Downloads.
+# Which tarball it installs, first match wins: --file; the newest hollymic-*-<os>-<arch>.tar.gz
+# in this folder or its dist/ (a local build); the latest release; the newest one in ~/Downloads.
 set -euo pipefail
 trap 'printf "\n🔴 FAILED\n" >&2' ERR
 
@@ -83,17 +83,28 @@ udev_has_rule() {
 }
 
 download_latest() {
-  # TODO(release): fetch the newest release asset once github.com/$REPO exists:
-  #   tag=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
-  #   curl -fL -o "$tmp/$asset" "https://github.com/$REPO/releases/download/$tag/hollymic-${tag#v}-$os-$arch.tar.gz"
-  #   and check it against the .sha256 next to it.
-  return 1
+  # The newest GitHub release asset for this OS and CPU, with its .sha256 next to it.
+  local tag asset base="https://github.com/$REPO/releases"
+  tag=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1) || true
+  [[ -n $tag ]] || return 1
+  asset="hollymic-${tag#v}-$os-$arch.tar.gz"
+  info "downloading $asset ($tag)" >&2
+  curl -fsSL -o "$tmp/$asset" "$base/download/$tag/$asset" || return 1
+  curl -fsSL -o "$tmp/$asset.sha256" "$base/download/$tag/$asset.sha256" || return 1
+  echo "$tmp/$asset"
 }
 
 find_tarball() {
+  # $1: "local" = --file, this folder or its dist/ (a fresh build wins over a release);
+  #     "downloads" = ~/Downloads, only when there's no release to fetch (an old copy there must not win an update)
   [[ -n $file ]] && { [[ -f $file ]] || fail "$file not found"; echo "$file"; return; }
-  local pattern="hollymic-*-$os-$arch.tar.gz" found=""
-  for dir in "$(pwd)" "$(pwd)/dist" "$HOME/Downloads"; do
+  local pattern="hollymic-*-$os-$arch.tar.gz" found="" dirs=()
+  case $1 in
+    local) dirs=("$(pwd)" "$(pwd)/dist") ;;
+    downloads) dirs=("$HOME/Downloads") ;;
+  esac
+  for dir in "${dirs[@]}"; do
     found=$(ls -t "$dir"/$pattern 2>/dev/null | head -n1 || true)
     [[ -n $found ]] && { echo "$found"; return; }
   done
@@ -167,7 +178,7 @@ do_install() {
   local tarball src
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  if ! tarball=$(find_tarball) && ! tarball=$(download_latest); then
+  if ! tarball=$(find_tarball local) && ! tarball=$(download_latest) && ! tarball=$(find_tarball downloads); then
     fail "no hollymic-*-$os-$arch.tar.gz found here or in ~/Downloads; pass --file <tarball> (releases: https://github.com/$REPO/releases)"
   fi
   info "installing from $tarball"

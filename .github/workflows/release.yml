@@ -1,0 +1,104 @@
+# Builds the Linux tarballs and publishes a GitHub release.
+# Start it either way:
+#   - push a tag that matches Cargo.toml's version: git tag v0.1.0 && git push origin v0.1.0
+#   - Actions → Release → Run workflow: tags the chosen branch v<Cargo.toml version>
+# install.sh's one-liner then downloads the newest release for the user's CPU.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version check
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          [[ -n $version ]] || { echo "::error::no version in Cargo.toml"; exit 1; }
+          tag="v$version"
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "$tag" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME doesn't match Cargo.toml version $version"; exit 1
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $tag already exists: bump the version in Cargo.toml"; exit 1
+          fi
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          # 22.04 for an older glibc, so the binary runs on older distros too
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --locked
+      - name: Package
+        run: scripts/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hollymic-linux-${{ matrix.arch }}
+          path: dist/*
+          retention-days: 7
+
+  release:
+    name: Publish
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ls -l dist
+          notes="Install or update (Linux, x86_64 or aarch64):
+
+          \`\`\`bash
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/staging/install.sh | bash
+          \`\`\`
+
+          Or download the tarball for your CPU and run \`bash install.sh --file <tarball>\`. Each has a \`.sha256\` next to it."
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "HollyMic $VERSION" \
+            --notes "$notes" \
+            --generate-notes

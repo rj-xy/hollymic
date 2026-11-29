@@ -44,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/rj-xy/hollymic/staging/install.sh |
 
 It installs to `~/.local/bin/hollymic` with an app-menu entry (Linux) or `~/Applications/HollyMic.app` (macOS). No root, except once on Linux: a udev rule so your user can talk to the receiver (it asks for your password; `--no-udev` skips it).
 
-> 🟠 **Before the first release:** the one-liner can't download yet. Build or get a `hollymic-<version>-<os>-<arch>.tar.gz`, then run `bash install.sh` next to it (or `--file <tarball>`). It also looks in `~/Downloads`.
+It downloads the newest [release](https://github.com/rj-xy/hollymic/releases) for your CPU (Linux x86_64 or aarch64) and checks its SHA-256. To install a tarball you already have: `bash install.sh --file <tarball>`. Run from a checkout after `scripts/package.sh`, `bash install.sh` installs that build instead.
 
 ### Update
 
@@ -119,13 +119,15 @@ The tray uses StatusNotifierItem: built into KDE Plasma, Xfce, Cinnamon and most
 
 ## Build
 
-Rust 1.88 or newer.
+Rust 1.95 or newer.
 
 ```bash
 cargo build --release
 ./target/release/hollymic --demo     # try it without a receiver
 scripts/package.sh                   # dist/hollymic-<version>-<os>-<arch>.tar.gz
 ```
+
+Releases: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Licence
 
