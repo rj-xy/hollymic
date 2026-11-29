@@ -1,6 +1,6 @@
 [package]
 name = "hollymic"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Tray app for the Hollyland Lark M2 wireless mic: noise cancellation, volume, battery, firmware check"
 license = "MIT"

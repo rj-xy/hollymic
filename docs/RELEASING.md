@@ -2,6 +2,10 @@
 
 GitHub repo [rj-xy/hollymic](https://github.com/rj-xy/hollymic) since 2026-11-24 (default branch `staging`, personal account `rj-xy`; in `~/rj-xy` always use `GH_TOKEN="$(gh auth token --user rj-xy)"`). CI builds a Linux tarball artifact on every push. Releases since 2026-11-29: [.github/workflows/release.yml](../.github/workflows/release.yml).
 
+## Rules
+
+- **Releases are immutable, and every release increases the version** (RJ, 2026-11-29). Never edit, re-upload or delete a published release, and never move or reuse a tag. A fix is a new release with a higher version. The workflow refuses a version that already exists or isn't higher than the latest release, and the repo has GitHub's immutable releases turned on (2026-11-29), so a published release's assets and tag can't change.
+
 ## Make a release
 
 1. Bump `version` in `Cargo.toml` (and run `cargo build` so `Cargo.lock` follows), commit, push `staging`.

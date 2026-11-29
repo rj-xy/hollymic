@@ -1,6 +1,6 @@
 # Work in progress
 
-Status as of 2026-11-29 (0.1.0, first release). Update this file as things change: date each entry.
+Status as of 2026-11-29 (0.1.1: 0.1.0 plus the busy-receiver Close button). Update this file as things change: date each entry.
 
 **It works (RJ, 2026-11-29):** in daily use on RJ's laptop (Kubuntu 26.04, KDE Plasma 6, USB-C receiver) since 2026-11-13, installed and starting at login. Everything in "Next tests" below has been used for real.
 

@@ -39,8 +39,16 @@ jobs:
           if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "$tag" ]]; then
             echo "::error::tag $GITHUB_REF_NAME doesn't match Cargo.toml version $version"; exit 1
           fi
+          # Releases are immutable: every release needs a new, higher version (RJ, 2026-11-29)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::release $tag already exists: bump the version in Cargo.toml"; exit 1
+          fi
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ -n $latest ]]; then
+            highest=$(printf '%s\n%s\n' "${latest#v}" "$version" | sort -V | tail -n1)
+            if [[ $highest != "$version" || ${latest#v} == "$version" ]]; then
+              echo "::error::version $version isn't higher than the latest release $latest: bump it in Cargo.toml"; exit 1
+            fi
           fi
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           echo "version=$version" >>"$GITHUB_OUTPUT"
