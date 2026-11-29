@@ -13,6 +13,7 @@ Status as of 2026-11-29 (0.1.0, first release). Update this file as things chang
 | KDE tray (ksni) | 🟢 Plasma 6 (Wayland): icon, tooltip, menu (RJ, 2026-11-29) | LED meaning per RJ (2026-11-13): green NC on, blue NC off, flashing blue = no mic on that slot |
 | Window (egui) | 🟢 on the real desktop, both themes (RJ, 2026-11-29) | |
 | Single instance, CLI over IPC | 🟢 | `status`, `nc`, `volume`, `show`, `quit`, second launch opens the window |
+| Busy receiver: name the holder, Close button | 🟢 tested on a real Lark M2 (Linux, 2026-11-16) | finds the process with `/dev/bus/usb/BBB/DDD` open in `/proc/*/fd` (same user only; a sudo bridge stays unnamed), SIGTERMs it, waits up to 3 s, reconnects. Closed the hollyland-web-ui bridge and connected in the same second |
 | Firmware check | 🟢 live call works, Lark M2 gets `[null, null]` (nothing offered) | request format and signing confirmed by RJ's probe (other products get offers, a wrong signature is refused); the "update available" path is unit-tested with that live reply |
 | Level meter | 🟢 (RJ, 2026-11-29) | reads the mic through `pw-record` |
 | Notifications | 🟢 (RJ, 2026-11-29) | |

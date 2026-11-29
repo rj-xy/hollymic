@@ -4,6 +4,7 @@ mod app;
 mod autostart;
 mod device;
 mod firmware;
+mod holder;
 mod icon;
 mod ipc;
 mod meter;

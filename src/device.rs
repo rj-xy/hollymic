@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 
+use crate::holder;
 use crate::protocol::{self, Model, NoiseLevel, Unit, VOLUME_STEPS, cmd};
 use crate::sim::SimTransport;
 use crate::state::{Connection, DeviceState, Mic, Shared};
@@ -30,6 +31,8 @@ pub enum Request {
     /// "Phone speaker". Takes effect after the receiver restarts, which the worker does.
     SetSpeaker(bool),
     RestartReceiver,
+    /// Ask the program holding a busy receiver (this pid) to quit, then try to open it again.
+    CloseHolder(u32),
     /// Read everything again.
     Refresh,
     Stop,
@@ -108,6 +111,13 @@ fn worker(shared: Shared, rx: Receiver<Request>, demo: bool) {
                     log::info!("{e}");
                     clear_device(&shared, conn);
                 }
+                let holder = if matches!(e, OpenError::Busy(_)) { holder::find() } else { None };
+                if shared.get().holder != holder {
+                    if let Some(h) = &holder {
+                        log::info!("held by {} (pid {})", h.name, h.pid);
+                    }
+                    shared.update(|s| s.holder = holder);
+                }
                 let wait = if e == OpenError::NotFound { 2 } else { 5 };
                 if wait_or_stop(&rx, &shared, Duration::from_secs(wait)) {
                     return;
@@ -136,9 +146,29 @@ fn wait_or_stop(rx: &Receiver<Request>, shared: &Shared, d: Duration) -> bool {
         match rx.recv_timeout(deadline - now) {
             Ok(Request::Stop) | Err(RecvTimeoutError::Disconnected) => return true,
             Ok(Request::Refresh) => return false,
+            Ok(Request::CloseHolder(pid)) => {
+                close_holder(shared, pid);
+                return false;
+            }
             Ok(_) => shared.update(|s| s.message = Some("The receiver isn't connected.".into())),
             Err(RecvTimeoutError::Timeout) => return false,
         }
+    }
+}
+
+/// SIGTERM the holder and give it up to 3 s to hand the receiver back.
+fn close_holder(shared: &Shared, pid: u32) {
+    log::info!("closing pid {pid}, which holds the receiver");
+    if let Err(e) = holder::close(pid) {
+        shared.update(|s| s.message = Some(format!("{e:#}")));
+        return;
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while holder::alive(pid) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if holder::alive(pid) {
+        shared.update(|s| s.message = Some(format!("Process {pid} is still running; HollyMic keeps retrying.")));
     }
 }
 
@@ -366,6 +396,8 @@ impl Session {
                 self.tries = [[IDENTITY_TRIES; 2]; 3];
                 self.init()?;
             }
+            // Connected, so nothing holds the receiver any more.
+            Request::CloseHolder(_) => {}
             Request::SetNoise(on) => {
                 let Some(current) = s.noise else {
                     self.message("Noise cancellation state not read yet.");

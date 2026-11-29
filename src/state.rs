@@ -83,6 +83,8 @@ pub struct DeviceState {
     pub speaker: Option<bool>,
     pub features: Features,
     pub firmware: Firmware,
+    /// While busy: the program holding the receiver, when HollyMic can see it (same user, Linux).
+    pub holder: Option<crate::holder::Holder>,
     /// Last user-visible problem (failed write, refused change).
     pub message: Option<String>,
     /// True when the state came from the demo simulator.

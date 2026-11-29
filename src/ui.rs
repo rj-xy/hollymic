@@ -271,7 +271,9 @@ impl HollyApp {
             banner(ui, ORANGE, m, || self.ctx.shared.update(|s| s.message = None));
         }
         if !s.connected() {
-            not_connected(ui, s);
+            if let Some(pid) = not_connected(ui, s) {
+                self.send(Request::CloseHolder(pid));
+            }
             firmware_line(ui, s, &self.settings());
             return;
         }
@@ -632,7 +634,9 @@ fn banner(ui: &mut Ui, color: Color32, text: &str, on_close: impl FnOnce()) {
         });
 }
 
-fn not_connected(ui: &mut Ui, s: &DeviceState) {
+/// Explains why the receiver isn't connected. Returns the pid to close when the user asks.
+fn not_connected(ui: &mut Ui, s: &DeviceState) -> Option<u32> {
+    let mut close = None;
     card(ui, |ui| match &s.connection {
         Connection::Searching => {
             ui.label(RichText::new("Plug in the Lark M2 receiver").strong());
@@ -647,7 +651,20 @@ fn not_connected(ui: &mut Ui, s: &DeviceState) {
         }
         Connection::Busy(e) => {
             ui.label(RichText::new("Another program is using the receiver").strong());
-            ui.label("Close it (for example the hollyland-web-ui bridge, or a second HollyMic); HollyMic retries every few seconds.");
+            match &s.holder {
+                Some(h) => {
+                    ui.label(format!("It's held by {} (process {}).", h.name, h.pid));
+                    ui.add_space(4.0);
+                    if ui.button(format!("Close {}", h.name.trim_start_matches("the "))).clicked() {
+                        close = Some(h.pid);
+                    }
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Or close it yourself; HollyMic retries every few seconds.").small().weak());
+                }
+                None => {
+                    ui.label("Close it (for example the hollyland-web-ui bridge, or a second HollyMic); HollyMic retries every few seconds.");
+                }
+            }
             ui.label(RichText::new(e).small().weak());
         }
         Connection::Error(e) => {
@@ -656,6 +673,7 @@ fn not_connected(ui: &mut Ui, s: &DeviceState) {
         }
         Connection::Connected => {}
     });
+    close
 }
 
 fn mic_row(ui: &mut Ui, i: usize, s: &DeviceState) {

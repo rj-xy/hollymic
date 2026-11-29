@@ -39,6 +39,7 @@ scripts/package.sh                    # dist/ tarball
 - `0x19` toggles NC: send it only when the state is known, never retry it.
 - **Real receiver:** RJ's mic is in daily use (dictation, an all-day recorder). Read-only commands are fine. Ask before changing his settings; set them back if a test changes them. Only one program can hold interface 0: stop HollyMic or the web UI bridge before `hollymic status` works directly.
 - Use `--demo` for UI work; it never touches real settings, socket or autostart.
+- A real (non-demo) debug run rewrites `~/.config/autostart/hollymic.desktop` to point at `target/debug/hollymic`. Set `Exec=` back to `~/.local/bin/hollymic` afterwards.
 - **Heavy jobs** on RJ's laptop: cap them (`systemd-run --user --scope -p MemoryMax=6G …`, `-j 4`), one at a time, in the foreground. `scripts/package.sh` already does.
 - **Decompiled HollyAudio** stays out of the repo (it's Hollyland's code). Notes go in `docs/APK-NOTES.md`.
 - egui's bundled fonts lack most symbols (●, ⚙, emoji): draw icons with the painter.
